@@ -1,6 +1,6 @@
 ---
 name: release-new-version
-description: Perform the new-version release work for the Blazor Minimum Templates NuGet package. Use when the user says "update to the new version", "create a new version", "release a new version", or similar, in any language. Retrieves the latest stable versions of the Microsoft.AspNetCore.Components NuGet packages and the .NET SDK, updates the package references in the templates and the version of the template package itself, runs the test suite, then commits and tags the release. Finally, if a preview or RC branch (netNN) exists, merges master into it with no fast forward and resolves the conflicts.
+description: Perform the new-version release work for the Blazor Minimum Templates NuGet package. Use when the user says "update to the new version", "create a new version", "release a new version", or similar, in any language. Also use it when a new major version of .NET has reached its official (GA) release and the templates must move from RC to that release, for example ".NET 11 がリリースされた" or "net11 ブランチを master にマージしてリリース". Retrieves the latest stable versions of the Microsoft.AspNetCore.Components NuGet packages and the .NET SDK, updates the package references in the templates and the version of the template package itself, runs the test suite, then commits and tags the release. Finally, if a preview or RC branch (netNN) exists, merges master into it with no fast forward and resolves the conflicts.
 ---
 
 # Blazor Minimum Templates — New Version Release Procedure
@@ -14,46 +14,77 @@ Whenever a new patch version of ASP.NET Core is released, a new version of this 
 
 - The version of this template package (the `<Version>` element in `Version.props`) must be **the same value as the version number of the latest stable .NET SDK** (e.g., if .NET SDK 10.0.301 is the latest stable, the package version is `10.0.301`).
 - However, when releasing an update of package references only, while the .NET SDK version has not changed, use **the SDK version plus a build number (a 4th segment)**. For example: after releasing `10.0.301`, if new NuGet package versions appear while the SDK is still `10.0.301`, the new package version is `10.0.301.1`; one more such release would be `10.0.301.2`.
-- The `Microsoft.AspNetCore.Components.*` packages referenced by the templates must be updated to the latest stable version of each of the major version lines **8, 9, and 10**.
-- The reference versions for net6.0 / net7.0 (6.0.x, 7.0.20) are **frozen because those runtimes are out of support. Never change them.**
+- **The build number is added only when the current version is already released.** A version counts as released when the tag `v.{version}` exists, locally or on `origin`. If `Version.props` holds a version that has no tag yet, that release is still in progress (typically because the user has already started it by hand, as in the .NET major version GA work). Keep that version unchanged and add your changes to the same release. Never bump an untagged version.
+- The `Microsoft.AspNetCore.Components.*` packages referenced by the templates simply follow the latest stable version of each **version line**. A version line is any `netNN.0` ItemGroup in the template csproj files that holds a fixed stable version (not a wildcard preview / RC version). Read them from the csproj files instead of assuming a fixed list. A line whose .NET version is out of support gets no new packages, so it stays as it is without any special handling.
 - Never adopt preview / rc versions. Only stable versions are eligible.
 
 ## Step 1: Gather the new version information
 
 ### 1-a. Latest stable versions of the NuGet packages
 
-Fetch https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.components/index.json (a JSON list of all versions of Microsoft.AspNetCore.Components in ascending order). From this list, determine the latest stable version for each of the major version lines 8, 9, and 10 (e.g., `8.0.27`, `9.0.16`, `10.0.8`). Ignore any version that has a pre-release suffix such as `-preview` or `-rc`.
+Fetch https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.components/index.json (a JSON list of all versions of Microsoft.AspNetCore.Components in ascending order). From this list, determine the latest stable version for each version line (e.g., `8.0.27`, `9.0.16`, `10.0.8`). Ignore any version that has a pre-release suffix such as `-preview` or `-rc`.
 
 > Fallback if the URL above is unavailable: refer to https://www.nuget.org/packages/Microsoft.AspNetCore.Components/atom.xml (an Atom feed of recent releases).
 
 ### 1-b. Latest stable version of the .NET SDK
 
-For the .NET SDK with the largest major version among the **stable** releases (currently .NET 10), fetch https://dotnet.microsoft.com/en-us/download/dotnet/10.0 with WebFetch and determine the latest **stable** SDK version (e.g., `10.0.301`). Do not adopt preview / rc versions.
+Fetch https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json. Among the channels whose `support-phase` is `active` or `maintenance` (stable; `preview` and `go-live` mean preview / RC), take the one with the largest major version, and use its `latest-sdk` (e.g., `10.0.301`). Verify that it has no suffix such as `-preview` or `-rc`.
 
-> Fallback if the version cannot be determined from that page: refer to the `latest-sdk` field of https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json (verify that it is a stable version with no suffix such as `-preview`).
+> Fallback: fetch https://dotnet.microsoft.com/en-us/download/dotnet/NN.0 with WebFetch for that major version and read the latest stable SDK version there.
 
-### 1-c. Compare with the current state and decide the new package version
+### 1-c. Check for a new .NET major version GA
 
-Read the current version in `Version.props` and the current reference versions in `Content/BlazorMIn/BlazorMin.1.Client/BlazorMin.1.Client.csproj`, and compare them with the values obtained in Steps 1-a / 1-b.
+If the major version of the SDK found in Step 1-b is newer than the newest `netNN.0` ItemGroup with a fixed stable version on `master`, a new major version of .NET has reached GA since the last release. The same holds when `Version.props` already says `NN.0.100` but the tag `v.NN.0.100` does not exist yet, because the user has started the GA work by hand. In both cases, do the extra work in the section "GA of a new .NET major version" below, before Step 2. Otherwise skip it.
 
+### 1-d. Compare with the current state and decide the new package version
+
+Read the current version in `Version.props` and the current reference versions in `Content/BlazorMIn/BlazorMin.1.Client/BlazorMin.1.Client.csproj`, and compare them with the values obtained in Steps 1-a / 1-b. Also check whether the current version is already released.
+
+```
+git tag -l "v.{current}"
+git ls-remote --tags origin "v.{current}"
+```
+
+- **If the current version has no tag**: that release is still in progress. The new version is the current version, unchanged, even if it equals the SDK version. Do not add a build number. This case happens after the user has done part of the release by hand, for example after removing the RC suffix at a .NET major version GA.
 - **If neither the package references nor the SDK version has changed**: no work is needed. Report that to the user and stop.
-- **If the package references have new versions but the SDK version has not changed**: the new package version is "SDK version + build number". That is, if the current `Version.props` says `10.0.301`, the new version is `10.0.301.1`; if it already says `10.0.301.1`, increment the build number to `10.0.301.2`.
+- **If the SDK version has changed**: the new version is the SDK version from Step 1-b.
+- **If the package references have new versions but the SDK version has not changed, and the current version is tagged**: the new package version is "SDK version + build number". That is, if the current `Version.props` says `10.0.301`, the new version is `10.0.301.1`; if it already says `10.0.301.1`, increment the build number to `10.0.301.2`.
 - If only some of the major version lines have updates (e.g., only 10.0.x is new), update only those lines.
+
+State the new version and the reason for it (tagged or not, SDK changed or not) in the final report.
+
+## GA of a new .NET major version (only when Step 1-c applies)
+
+This happens about once a year. `NN` is the major version that reached GA (e.g., `11`). Until now its support lived only on the `netNN` branch, with RC package references. The goal is one release, `v.NN.0.100` (the GA SDK version), on `master`.
+
+The user may have done some of the following by hand before asking you. Check each item against the current state and do only what is still missing. Do not redo or undo the user's work.
+
+1. **Merge the branch into `master`.** If `git log --oneline master..netNN` lists commits, run `git merge netNN --no-ff` on `master`, and keep the default message `Merge branch 'netNN'`. If `master` was merged into `netNN` after the last stable release, this merge has no conflicts. If it does conflict, stop and report it.
+2. **Pin the `netNN.0` references to the GA version.** In the four template csproj files, replace the wildcard RC versions in the `netNN.0` ItemGroups (e.g., `11.0.0-rc.3.*`) with the GA version from Step 1-a (e.g., `11.0.0`). From now on, `netNN.0` is a version line like the others.
+3. **Remove the RC suffix from the template version.** The RC version (e.g., `11.0.100-rc.3`) in `Version.props`, `test/VersionInfo.cs`, and `README.md` becomes the GA SDK version from Step 1-b (e.g., `11.0.100`).
+
+Then continue with Step 1-d. Because `v.NN.0.100` has no tag yet, Step 1-d keeps `NN.0.100` as the new version. Updates of the other version lines belong to the same release, never to a separate `NN.0.100.1`.
+
+Other notes for the GA release:
+
+- The release notes entry also states the GA support (see Step 2-5).
+- The commit message is `Release NN.0.100 for .NET NN` (Step 4). If the user already committed part of the work, put the rest in a new commit with the usual `Updated package references to ...` message, and tag the last commit.
+- Step 5 does not apply. `netNN` is no longer newer than the stable major version, so do not merge `master` into it.
 
 ## Step 2: Modify the files
 
-Modify the following files. `{new}` is the new package version decided in Step 1-c (normally the SDK version obtained in Step 1-b; if the SDK has not changed, the version with the build number appended). `{old}` is the current version in `Version.props`.
+Modify the following files. `{new}` is the new package version decided in Step 1-d. `{old}` is the current version in `Version.props`. If `{new}` equals `{old}` (the release in progress case), skip Steps 2-2 to 2-4 and 2-7.
 
 ### 2-1. Template csproj files (4 files)
 
-In each file, rewrite the `Version` attribute of the `<PackageReference>` elements inside the ItemGroups conditioned on `'$(Framework)' == 'net8.0'` / `'net9.0'` / `'net10.0'` to the latest version of each line obtained in Step 1-a. **Do not touch the net6.0 / net7.0 ItemGroups.**
+In each file, rewrite the `Version` attribute of the `<PackageReference>` elements inside the ItemGroup of every version line (e.g., `'$(Framework)' == 'net8.0'` / `'net9.0'` / `'net10.0'` / `'net11.0'`) to the latest version of that line obtained in Step 1-a. A line with no newer version stays unchanged.
 
-| File | PackageReference(s) to update |
+| File | PackageReference(s) to update in each version line ItemGroup |
 |---|---|
-| `Content/BlazorMIn/BlazorMin.1/BlazorMin.1.csproj` | `Microsoft.AspNetCore.Components.WebAssembly.Server` × 3 lines |
-| `Content/BlazorMIn/BlazorMin.1.Client/BlazorMin.1.Client.csproj` | `Microsoft.AspNetCore.Components.WebAssembly` × 3 lines |
-| `Content/BlazorWasmMin/Client/BlazorWasmMin.1.Client.csproj` | `Microsoft.AspNetCore.Components.WebAssembly` and `...WebAssembly.DevServer` × 3 lines |
-| `Content/BlazorWasmMin/Server/BlazorWasmMin.1.Server.csproj` | `Microsoft.AspNetCore.Components.WebAssembly.Server` × 3 lines |
+| `Content/BlazorMIn/BlazorMin.1/BlazorMin.1.csproj` | `Microsoft.AspNetCore.Components.WebAssembly.Server` |
+| `Content/BlazorMIn/BlazorMin.1.Client/BlazorMin.1.Client.csproj` | `Microsoft.AspNetCore.Components.WebAssembly` |
+| `Content/BlazorWasmMin/Client/BlazorWasmMin.1.Client.csproj` | `Microsoft.AspNetCore.Components.WebAssembly`, plus `...WebAssembly.DevServer` (up to net10.0) or `Microsoft.AspNetCore.Components.Gateway` (net11.0 and later) |
+| `Content/BlazorWasmMin/Server/BlazorWasmMin.1.Server.csproj` | `Microsoft.AspNetCore.Components.WebAssembly.Server` |
 
 (`Content/BlazorServerMin` has no PackageReference, so it is out of scope.)
 
@@ -81,6 +112,14 @@ v.{new}
 - List only the version lines that were actually updated, in ascending order.
   - All 3 lines updated: `8.0.27, 9.0.16, and 10.0.8`
   - Only 1 line updated: `10.0.7`
+- If `{new}` equals `{old}` (the release in progress case), do not add a new entry. If a `v.{new}` entry already exists, add the line to it. If it does not exist yet, create it.
+- At a .NET major version GA, the entry states the GA support first, and the package line also includes the new GA version (the `v.10.0.100` entry listed `10.0.0` the same way). The `v.11.0.100` entry is the model:
+
+  ```
+  v.11.0.100
+  - Update: Added support for the official release of .NET 11.
+  - Update: Updated the referenced packages to 8.0.34, 9.0.23, 10.0.15, and 11.0.0.
+  ```
 
 ### 2-6. Update the packages referenced by the test project
 
@@ -125,7 +164,8 @@ Once all tests pass:
 1. Stage all the changed files and commit. Following the style of the past history, the commit message lists only the version lines that were updated:
    - Example (3 lines): `Updated package references to 8.0.27, 9.0.16, and 10.0.8`
    - Example (1 line): `Updated package references to 10.0.7`
-2. Tag that commit in the `v.{new}` format (e.g., `git tag v.10.0.301`).
+   - At a .NET major version GA: `Release 11.0.100 for .NET 11` (see the GA section for the case where the user already committed part of it).
+2. Tag that commit in the `v.{new}` format (e.g., `git tag v.10.0.301`). The tag must not exist yet. If it does, Step 1-d went wrong, so stop and report it.
 
 **Do not run `git push` or publish to NuGet (`dotnet nuget push`).** The user performs those steps manually.
 
@@ -139,7 +179,7 @@ If a preview / RC branch of a newer .NET major version exists, the stable releas
 git branch --list "net[0-9]*"
 ```
 
-Branches like `net6`, `net7`, `net8`, `net9` and `net10` are old and already closed. The target of this step is only a branch whose major version is **newer than the stable .NET major version** you released for. For example, right after a .NET 10 stable release, the target is `net11` if it exists. If there is no such branch, skip this whole step.
+Branches like `net6`, `net7`, `net8`, `net9`, `net10` and `net11` are old and already closed. A `netNN` branch closes when .NET NN reaches GA. The target of this step is only a branch whose major version is **newer than the stable .NET major version** you released for. For example, right after a .NET 10 stable release, the target is `net11` if it exists. If there is no such branch, skip this whole step.
 
 Make sure the working tree is clean before you start.
 
@@ -235,7 +275,7 @@ If the conflicts do not look like the ones described above, or if the checks in 
 
 Report the following to the user:
 
-- The updated package versions (per version line) and the new template package version
+- The updated package versions (per version line) and the new template package version, with the reason for that version from Step 1-d
 - The test project packages updated by `dotnet package update`
 - The test results (number of tests)
 - The commit and tag that were created

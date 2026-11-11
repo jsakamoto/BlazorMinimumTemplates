@@ -1,6 +1,6 @@
 ---
 name: release-new-preview-rc-version
-description: Perform the new-version release work for the Blazor Minimum Templates NuGet package targeting a preview or release candidate (RC) version of .NET. Use when the user says "create a new version for the preview version", "create a new version for the RC version", "release a new preview version", "update to the new preview/RC", or similar, in any language. Finds the preview/RC .NET SDK, works on the dedicated "netNN" branch (merging master into it first if it is behind), updates the preview package references and the template package version, runs the test suite, then commits and tags the release on that branch.
+description: Perform the new-version release work for the Blazor Minimum Templates NuGet package targeting a preview or release candidate (RC) version of .NET. Use when the user says "create a new version for the preview version", "create a new version for the RC version", "release a new preview version", "update to the new preview/RC", or similar, in any language. Finds the preview/RC .NET SDK, works on the dedicated "netNN" branch (merging master into it first if it is behind), updates the preview package references and the template package version, runs the test suite, then commits and tags the release on that branch. Not for the official (GA) release of that .NET version; use release-new-version for that.
 ---
 
 # Blazor Minimum Templates — Preview / RC Version Release Procedure
@@ -10,7 +10,7 @@ While a new major version of .NET is in its preview / release candidate (RC) pha
 
 ## ⚠️ CRITICAL: preview / RC versions ARE the target here
 
-This is **the exact opposite of the `release-new-version` skill**. That skill strictly forbids adopting versions with `-preview` / `-rc` suffixes — but in THIS procedure, the preview / RC versions are precisely what you are looking for and must adopt. Do not let the rules of the `release-new-version` skill leak into this work and cause you to skip or reject the preview/RC versions you came for. (The stable 8/9/10 version lines, on the other hand, are still maintained on `master` by the `release-new-version` skill and flow into the preview branch via merges — you do not update them directly here.)
+This is **the exact opposite of the `release-new-version` skill**. That skill strictly forbids adopting versions with `-preview` / `-rc` suffixes — but in THIS procedure, the preview / RC versions are precisely what you are looking for and must adopt. Do not let the rules of the `release-new-version` skill leak into this work and cause you to skip or reject the preview/RC versions you came for. (The stable version lines such as 8/9/10, on the other hand, are still maintained on `master` by the `release-new-version` skill and flow into the preview branch via merges — you do not update them directly here.)
 
 ## Versioning rules (prerequisite knowledge)
 
@@ -21,7 +21,7 @@ This is **the exact opposite of the `release-new-version` skill**. That skill st
 
 ## Step 1: Find the preview / RC .NET SDK
 
-1. Fetch https://dotnet.microsoft.com/en-us/download/dotnet and identify the .NET version currently in preview / RC (e.g., ".NET 11.0" marked as Preview or Release Candidate). If no preview/RC version of .NET exists at the moment, report that to the user and stop.
+1. Fetch https://dotnet.microsoft.com/en-us/download/dotnet and identify the .NET version currently in preview / RC (e.g., ".NET 11.0" marked as Preview or Release Candidate). If no preview/RC version of .NET exists at the moment, report that to the user and stop. If the .NET version of an existing `netNN` branch has already reached GA, this skill does not apply either. Do not create a version such as `NN.0.100.1` on the branch. The move to the GA release is done on `master` by the "GA of a new .NET major version" section of the `release-new-version` skill, so switch to that skill.
 2. Fetch the version-specific page (e.g., https://dotnet.microsoft.com/en-us/download/dotnet/11.0) and determine the latest preview/RC SDK version (e.g., `11.0.100-preview.4`). This becomes the new template package version.
    > Fallback: refer to the `latest-sdk` field of https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json.
 3. Verify on https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.components/index.json that a matching preview/RC version of the NuGet package exists (e.g., a version starting with `11.0.0-preview.4.`). The csproj files will reference it in the wildcard form `11.0.0-preview.4.*`.
@@ -53,7 +53,7 @@ This merge will almost certainly produce conflicts. Resolve them carefully, file
 
 - **`README.md`, `Version.props`, `test/VersionInfo.cs`**: keep the **preview branch side** as-is (these carry the preview version, e.g. `11.0.100-preview.3`; do NOT take the stable version from `master`).
 - **`RELEASE-NOTES.txt`**: keep **both** sides, paying close attention to the version numbers of the entries: the preview-version entries (from the branch) must come **above** the entries coming from `master` — i.e., "use preview before master". The result must read, from top to bottom: all `v.NN.x-preview/rc` entries, then the new stable entries from `master`, then the older common history.
-- **Template csproj files** (under `Content/`): keep the `netNN.0` ItemGroups from the branch AND take the updated stable (net8.0 / net9.0 / net10.0) versions from `master`. These usually auto-merge without conflict since the `netNN.0` ItemGroups are separate blocks.
+- **Template csproj files** (under `Content/`): keep the `netNN.0` ItemGroups from the branch AND take the updated stable versions (e.g., net8.0 / net9.0 / net10.0) from `master`. These usually auto-merge without conflict since the `netNN.0` ItemGroups are separate blocks.
 - **`test/Blazor.Minimum.Templates.Test.csproj`**: take the `master` side (it carries the freshly updated test package versions).
 - Any other conflict: think it through carefully and resolve it in whatever way preserves both the preview support of the branch and the improvements from `master`.
 
@@ -69,7 +69,7 @@ If `Version.props` already equals `{new}` (no new preview/RC since the last rele
 
 ### 4-1. Template csproj files (4 files)
 
-In each file, rewrite the `Version` attribute of the `<PackageReference>` elements **only inside the ItemGroups conditioned on `'$(Framework)' == 'netNN.0'`** to `{pkg}.*` (wildcard form, e.g., `11.0.0-preview.4.*`). Do not touch the net8.0 / net9.0 / net10.0 ItemGroups (they are maintained on `master`), nor the frozen net6.0 / net7.0 ones.
+In each file, rewrite the `Version` attribute of the `<PackageReference>` elements **only inside the ItemGroups conditioned on `'$(Framework)' == 'netNN.0'`** to `{pkg}.*` (wildcard form, e.g., `11.0.0-preview.4.*`). Do not touch the stable ItemGroups such as net8.0 / net9.0 / net10.0 (they are maintained on `master`).
 
 | File | PackageReference(s) to update |
 |---|---|
