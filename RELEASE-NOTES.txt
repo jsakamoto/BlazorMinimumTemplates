@@ -1,3 +1,6 @@
+v.11.0.101
+- Update: Updated the referenced packages to 10.0.16 and 11.0.1.
+
 v.11.0.100
 - Update: Added support for the official release of .NET 11.
 - Update: Updated the referenced packages to 8.0.34, 9.0.23, 10.0.15, and 11.0.0.
