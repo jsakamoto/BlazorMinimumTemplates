@@ -23,7 +23,7 @@ public class BlazorServerMinTests
         Console.WriteLine($"{routing}, {layout}, {framework}, {solution}");
 
         var numberOfApp = Interlocked.Increment(ref _numberOfApp);
-        var appName = $"BlazorServerApp{numberOfApp:D4}";
+        var appName = $"Blazor-ServerApp{numberOfApp:D4}";
 
         using var workDir = new WorkDirectory();
 

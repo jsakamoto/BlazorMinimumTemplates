@@ -24,7 +24,7 @@ public class BlazorMinTests
         Console.WriteLine($"{interactiveMode}, {routing}, {layout}, {framework}, {solution}");
 
         var numberOfApp = Interlocked.Increment(ref _numberOfApp);
-        var appName = $"BlazorApp{numberOfApp:D4}";
+        var appName = $"Blazor-App{numberOfApp:D4}";
 
         using var workDir = new WorkDirectory();
 

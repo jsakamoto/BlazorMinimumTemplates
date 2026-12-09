@@ -1,7 +1,7 @@
 #if (Interactivity == "WebAssembly" || Interactivity == "Auto")
-using BlazorMin.1.Client.Pages;
+using BlazorMin._1.Client.Pages;
 #endif
-using BlazorMin.1.Components;
+using BlazorMin._1.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 

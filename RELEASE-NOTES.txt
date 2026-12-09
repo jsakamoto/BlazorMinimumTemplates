@@ -1,5 +1,6 @@
 v.11.0.101
 - Update: Updated the referenced packages to 10.0.16 and 11.0.1.
+- Fix: Resolved build errors in projects created from the "blazormin" and "blazorservermin" templates when the project name is not a valid C# namespace, such as "my-app" (Issue #1).
 
 v.11.0.100
 - Update: Added support for the official release of .NET 11.
